@@ -280,6 +280,34 @@ static DATE_NO_SEP_RE: LazyLock<Regex> =
 // Public entry point
 // ---------------------------------------------------------------------------
 
+/// Extracts only the page URL, as [`extract_metadata`] would set it.
+pub fn extract_url(doc: &Document, opts: &Options) -> String {
+    resolve_url(doc, examine_meta(doc).url, opts)
+}
+
+/// Falls back from the `<meta>` URL to the canonical link, keeps it only if absolute,
+/// and otherwise uses `opts.original_url`.
+fn resolve_url(doc: &Document, meta_url: String, opts: &Options) -> String {
+    let mut url = meta_url;
+    if url.is_empty() {
+        url = extract_dom_url(doc);
+    }
+    if !url.is_empty() {
+        let (valid, is_abs) = validate_url(&url, opts.original_url.as_ref());
+        url = if !valid.is_empty() && is_abs {
+            valid
+        } else {
+            String::new()
+        };
+    }
+    if url.is_empty() {
+        if let Some(orig) = &opts.original_url {
+            url = orig.to_string();
+        }
+    }
+    url
+}
+
 /// Extracts all metadata from the document.
 ///
 /// Port of `extractMetadata`.
@@ -303,27 +331,7 @@ pub fn extract_metadata(doc: &Document, opts: &Options) -> Metadata {
         metadata.author = remove_excluded_authors(&metadata.author, opts);
     }
 
-    // URL fallback via canonical link.
-    if metadata.url.is_empty() {
-        metadata.url = extract_dom_url(doc);
-    }
-
-    // Validate URL — must be absolute.
-    if !metadata.url.is_empty() {
-        let (valid, is_abs) = validate_url(&metadata.url, opts.original_url.as_ref());
-        if !valid.is_empty() && is_abs {
-            metadata.url = valid;
-        } else {
-            metadata.url = String::new();
-        }
-    }
-
-    // If URL not found but original URL given, use that.
-    if metadata.url.is_empty() {
-        if let Some(orig) = &opts.original_url {
-            metadata.url = orig.to_string();
-        }
-    }
+    metadata.url = resolve_url(doc, std::mem::take(&mut metadata.url), opts);
 
     // Hostname from URL.
     if !metadata.url.is_empty() {

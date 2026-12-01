@@ -141,6 +141,9 @@ pub struct Options {
     pub focus: ExtractionFocus,
     /// Skip comment extraction entirely.
     pub exclude_comments: bool,
+    /// Skip metadata extraction and language detection; `metadata` then holds only `url`.
+    /// Ignored when `has_essential_metadata` or `target_language` needs them.
+    pub exclude_metadata: bool,
     /// Remove tables from extracted content.
     pub exclude_tables: bool,
     /// Preserve `<img>` tags in output HTML.
@@ -199,6 +202,12 @@ impl Options {
     /// Skip comment extraction entirely.
     pub fn with_exclude_comments(mut self, exclude: bool) -> Self {
         self.exclude_comments = exclude;
+        self
+    }
+
+    /// Skip metadata extraction and language detection; `metadata` then holds only `url`.
+    pub fn with_exclude_metadata(mut self, exclude: bool) -> Self {
+        self.exclude_metadata = exclude;
         self
     }
 
