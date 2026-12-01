@@ -6,7 +6,7 @@ pub(crate) mod regex_patterns;
 pub(crate) mod text;
 pub(crate) mod url;
 
-use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::{is_nfc_quick, IsNormalized, UnicodeNormalization};
 
 use crate::dom::{Document, NodeId};
 
@@ -21,14 +21,24 @@ use crate::dom::{Document, NodeId};
 ///
 /// Port of `trim`.
 pub fn trim(s: &str) -> String {
-    // Strip soft hyphens (U+00AD) — Go's HTML parser removes them during tokenization.
-    let no_soft_hyphen: String = s.chars().filter(|&c| c != '\u{00AD}').collect();
-    // Collapse whitespace (split_whitespace handles all Unicode whitespace).
-    let joined = no_soft_hyphen
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
+    // Collapse whitespace (split_whitespace handles all Unicode whitespace) and strip soft
+    // hyphens (U+00AD), which Go's HTML parser removes during tokenization. A word made only
+    // of soft hyphens disappears without leaving a separator.
+    let mut joined = String::with_capacity(s.len());
+    for word in s.split_whitespace() {
+        let start = joined.len();
+        if start > 0 {
+            joined.push(' ');
+        }
+        joined.extend(word.chars().filter(|&c| c != '\u{00AD}'));
+        if joined.len() == start + usize::from(start > 0) {
+            joined.truncate(start);
+        }
+    }
     // NFC normalization — Go's html.Parse normalizes NFD decomposed chars to NFC.
+    if joined.is_ascii() || is_nfc_quick(joined.chars()) == IsNormalized::Yes {
+        return joined;
+    }
     joined.nfc().collect()
 }
 
