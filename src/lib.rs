@@ -210,7 +210,7 @@ pub fn extract_document(doc: Document, opts: &Options) -> Result<ExtractResult, 
     }
 
     // Clone the document before destructive cleaning for fallback strategies.
-    let doc_backup1 = doc.clone_document();
+    let doc_backup1 = opts.enable_fallback.then(|| doc.clone_document());
     let doc_backup2 = doc.clone_document();
 
     // Clean and normalise tags on the main work document.
@@ -248,9 +248,8 @@ pub fn extract_document(doc: Document, opts: &Options) -> Result<ExtractResult, 
     let (mut content_doc, mut tmp_body_text) = extract_content(&doc, &mut cache, &opts);
 
     // External fallback comparison (readability / justext).
-    if opts.enable_fallback {
-        (content_doc, tmp_body_text) =
-            compare_external_extraction(&doc_backup1, content_doc, &opts);
+    if let Some(backup) = &doc_backup1 {
+        (content_doc, tmp_body_text) = compare_external_extraction(backup, content_doc, &opts);
     }
 
     // Rescue with baseline if text is still too short and we are not in precision mode.
