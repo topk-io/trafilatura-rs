@@ -1,5 +1,8 @@
 // Port of CSS selector queries (dom.QuerySelector, dom.QuerySelectorAll, dom.GetElementsByTagName)
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+
 use ego_tree::NodeId;
 use scraper::{Node, Selector};
 
@@ -7,6 +10,22 @@ use super::Document;
 
 /// Maximum recursion depth for query traversals.
 const MAX_TREE_DEPTH: usize = 500;
+
+thread_local! {
+    /// Parsed selectors per thread. Parsing interns names under a process-wide lock.
+    static SELECTORS: RefCell<HashMap<String, Option<Selector>>> = RefCell::new(HashMap::new());
+}
+
+/// Runs `f` with the parsed selector, or returns `None` if `selector` is invalid.
+fn with_selector<T>(selector: &str, f: impl FnOnce(&Selector) -> T) -> Option<T> {
+    SELECTORS.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if !cache.contains_key(selector) {
+            cache.insert(selector.to_owned(), Selector::parse(selector).ok());
+        }
+        cache[selector].as_ref().map(f)
+    })
+}
 
 impl Document {
     /// Find the first element (in document order) within the subtree rooted at
@@ -16,8 +35,7 @@ impl Document {
     ///
     /// Port of `dom.QuerySelector`.
     pub fn query_selector(&self, root: NodeId, selector: &str) -> Option<NodeId> {
-        let sel = Selector::parse(selector).ok()?;
-        self.query_first_compiled(root, &sel)
+        with_selector(selector, |sel| self.query_first_compiled(root, sel)).flatten()
     }
 
     /// Find all elements within the subtree rooted at `root` that match the
@@ -25,10 +43,8 @@ impl Document {
     ///
     /// Port of `dom.QuerySelectorAll`.
     pub fn query_selector_all(&self, root: NodeId, selector: &str) -> Vec<NodeId> {
-        let Ok(sel) = Selector::parse(selector) else {
-            return Vec::new();
-        };
-        self.query_selector_all_compiled(root, &sel)
+        with_selector(selector, |sel| self.query_selector_all_compiled(root, sel))
+            .unwrap_or_default()
     }
 
     /// Returns `<script>` elements whose `type` attribute exactly equals one

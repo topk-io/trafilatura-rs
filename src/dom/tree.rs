@@ -1,5 +1,8 @@
 // Port of go-trafilatura/internal/etree/element.go and etree.go
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+
 use ego_tree::NodeId;
 use html5ever::{ns, LocalName, QualName};
 use scraper::node::{Element, Text};
@@ -24,10 +27,34 @@ const VOID_ELEMENTS: &[&str] = &[
 // Helpers for creating node values
 // ---------------------------------------------------------------------------
 
+/// Distinct tag names cached per thread; past this, names are interned uncached.
+const MAX_CACHED_LOCAL_NAMES: usize = 4096;
+
+thread_local! {
+    static LOCAL_NAMES: RefCell<HashMap<String, LocalName>> = RefCell::new(HashMap::new());
+}
+
+/// Interns a tag name. `LocalName::from` takes a process-wide lock for names outside
+/// html5ever's static set (`done`, `hi`, `lb`, ...), so repeat lookups hit a per-thread
+/// cache whose entries keep the atom alive.
+fn local_name(tag: &str) -> LocalName {
+    LOCAL_NAMES.with(|names| {
+        let mut names = names.borrow_mut();
+        if let Some(name) = names.get(tag) {
+            return name.clone();
+        }
+        let name = LocalName::from(tag);
+        if names.len() < MAX_CACHED_LOCAL_NAMES {
+            names.insert(tag.to_owned(), name.clone());
+        }
+        name
+    })
+}
+
 /// Create an Element node value with the given tag name and no attributes.
 fn make_element(tag: &str) -> Node {
     Node::Element(Element::new(
-        QualName::new(None, ns!(html), LocalName::from(tag)),
+        QualName::new(None, ns!(html), local_name(tag)),
         vec![],
     ))
 }
@@ -76,7 +103,7 @@ impl Document {
     pub fn set_tag_name(&mut self, id: NodeId, tag: &str) {
         if let Some(mut node_mut) = self.tree.get_mut(id) {
             if let Node::Element(e) = node_mut.value() {
-                e.name.local = LocalName::from(tag);
+                e.name.local = local_name(tag);
                 e.name.ns = ns!(html);
             }
         }
@@ -95,7 +122,12 @@ impl Document {
     /// Returns the value of a named attribute, or None if not present.
     pub fn get_attribute(&self, id: NodeId, name: &str) -> Option<String> {
         if let Some(Node::Element(e)) = self.tree.get(id).map(|n| n.value()) {
-            return e.attr(name).map(|s| s.to_string());
+            // Same match as `Element::attr`, without interning `name`.
+            return e
+                .attrs
+                .iter()
+                .find(|(k, _)| k.prefix.is_none() && k.ns == ns!() && &*k.local == name)
+                .map(|(_, v)| v.to_string());
         }
         None
     }
@@ -105,12 +137,11 @@ impl Document {
         if let Some(mut node_mut) = self.tree.get_mut(id) {
             if let Node::Element(e) = node_mut.value() {
                 // Update existing or push new entry (attrs is Vec<(QualName, StrTendril)>).
-                let local = LocalName::from(name);
-                let found = e.attrs.iter_mut().find(|(k, _)| k.local == local);
+                let found = e.attrs.iter_mut().find(|(k, _)| &*k.local == name);
                 if let Some(entry) = found {
                     entry.1 = StrTendril::from(value);
                 } else {
-                    let key = QualName::new(None, ns!(), local);
+                    let key = QualName::new(None, ns!(), LocalName::from(name));
                     e.attrs.push((key, StrTendril::from(value)));
                 }
             }
@@ -121,8 +152,7 @@ impl Document {
     pub fn remove_attribute(&mut self, id: NodeId, name: &str) {
         if let Some(mut node_mut) = self.tree.get_mut(id) {
             if let Node::Element(e) = node_mut.value() {
-                let local = LocalName::from(name);
-                e.attrs.retain(|(k, _)| k.local != local);
+                e.attrs.retain(|(k, _)| &*k.local != name);
             }
         }
     }
