@@ -3,7 +3,9 @@
 //! Renderers ignore the padding; this removes it.
 
 /// Rewrites the tables in `markdown` as `| a | b |` rows with a `| --- | --- |` separator, keeping
-/// alignment colons. A table is a row followed by a separator row, and the rows after it.
+/// alignment colons. A table is a row followed by a separator row, and the rows after it. Rows may
+/// be indented or quoted (a prefix of spaces and `>`, as in a list item or a blockquote); the prefix
+/// is kept.
 pub(crate) fn compact_tables(markdown: &str) -> String {
     let lines: Vec<&str> = markdown.split('\n').collect();
     let mut out = Vec::with_capacity(lines.len());
@@ -25,13 +27,20 @@ pub(crate) fn compact_tables(markdown: &str) -> String {
     out.join("\n")
 }
 
+/// The line's indentation and blockquote markers, and the rest.
+fn split_prefix(line: &str) -> (&str, &str) {
+    line.split_at(line.len() - line.trim_start_matches([' ', '>']).len())
+}
+
 fn is_row(line: &str) -> bool {
-    line.len() >= 4 && line.starts_with("| ") && line.ends_with(" |")
+    let row = split_prefix(line).1;
+    row.len() >= 4 && row.starts_with("| ") && row.ends_with(" |")
 }
 
 /// The row's cells, untrimmed. Pipes inside cells are escaped (`\|`), so ` | ` only separates cells.
 fn cells(line: &str) -> std::str::Split<'_, &str> {
-    line[2..line.len() - 2].split(" | ")
+    let row = split_prefix(line).1;
+    row[2..row.len() - 2].split(" | ")
 }
 
 fn is_separator(line: &str) -> bool {
@@ -54,7 +63,7 @@ fn separator_cell(cell: &str) -> String {
 
 fn compact_row(line: &str, cell: impl Fn(&str) -> String) -> String {
     let cells: Vec<String> = cells(line).map(|c| cell(c.trim())).collect();
-    format!("| {} |", cells.join(" | "))
+    format!("{}| {} |", split_prefix(line).0, cells.join(" | "))
 }
 
 #[cfg(test)]
@@ -90,6 +99,15 @@ mod tests {
         assert_eq!(
             compact_tables(md),
             "|  | a \\| b |\n| --- | --- |\n|  | c |"
+        );
+    }
+
+    #[test]
+    fn keeps_blockquote_and_indent_prefixes() {
+        let md = "> | a   | b |\n> | --- | - |\n> | x   | y |\n\n  | c |\n  | ----- |";
+        assert_eq!(
+            compact_tables(md),
+            "> | a | b |\n> | --- | --- |\n> | x | y |\n\n  | c |\n  | --- |"
         );
     }
 
