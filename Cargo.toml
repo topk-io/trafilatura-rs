@@ -28,7 +28,7 @@ cli = ["dep:clap", "dep:reqwest", "dep:tracing-subscriber", "markdown"]
 chrono = { version = "0.4", default-features = false, features = ["serde"] }
 clap = { version = "4", features = ["derive"], optional = true }
 reqwest = { version = "0.12", features = ["blocking"], optional = true }
-html2markdown = { version = "0.3", optional = true }
+html2markdown = { git = "https://github.com/topk-io/html2markdown-rs", branch = "topk", optional = true }
 ego-tree = "0.11"
 html5ever = "0.39"
 justext = "0.3"

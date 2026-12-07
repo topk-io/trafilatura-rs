@@ -660,8 +660,7 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 [[package]]
 name = "html2markdown"
 version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "be00fb0a3d2221ea5843d235a5ef00b375e5c74251a3fbe2f4a89df9f5ece488"
+source = "git+https://github.com/topk-io/html2markdown-rs?branch=topk#53332d64dc3f90aa0fdb6e773c1b2a52e4f76e88"
 dependencies = [
  "html5ever",
  "markup5ever",

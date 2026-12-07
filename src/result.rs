@@ -27,28 +27,25 @@ pub struct ExtractResult {
 use html2markdown::Options as MarkdownOptions;
 
 #[cfg(feature = "markdown")]
-use crate::markdown_tables::compact_tables;
-
-#[cfg(feature = "markdown")]
 impl ExtractResult {
     /// Convert `content_html` to Markdown using default options.
     pub fn content_markdown(&self) -> String {
-        compact_tables(&html2markdown::convert(&self.content_html))
+        html2markdown::convert(&self.content_html)
     }
 
     /// Convert `content_html` to Markdown with custom options.
     pub fn content_markdown_with(&self, options: &MarkdownOptions) -> String {
-        compact_tables(&html2markdown::convert_with(&self.content_html, options))
+        html2markdown::convert_with(&self.content_html, options)
     }
 
     /// Convert `comments_html` to Markdown using default options.
     pub fn comments_markdown(&self) -> String {
-        compact_tables(&html2markdown::convert(&self.comments_html))
+        html2markdown::convert(&self.comments_html)
     }
 
     /// Convert `comments_html` to Markdown with custom options.
     pub fn comments_markdown_with(&self, options: &MarkdownOptions) -> String {
-        compact_tables(&html2markdown::convert_with(&self.comments_html, options))
+        html2markdown::convert_with(&self.comments_html, options)
     }
 }
 
@@ -117,26 +114,19 @@ mod markdown_tests {
         assert!(md.contains("- one"));
         assert!(md.contains("- two"));
     }
-}
-
-#[cfg(all(test, feature = "markdown"))]
-mod compact_table_tests {
-    use super::ExtractResult;
 
     #[test]
-    fn test_content_markdown_compacts_tables() {
-        let long = "word ".repeat(40);
+    fn test_content_markdown_without_table_pipe_align() {
         let result = ExtractResult {
-            content_html: format!(
-                "<table><tr><th>Name</th><th>Note</th></tr><tr><td>a</td><td>{long}</td></tr></table>"
-            ),
+            content_html: "<table><tr><th>Name</th><th>Size</th></tr>\
+                <tr><td>a much longer cell</td><td>1</td></tr></table>"
+                .into(),
             ..Default::default()
         };
-        let md = result.content_markdown();
-        assert!(
-            md.contains("| Name | Note |\n| --- | --- |\n| a | word word"),
-            "{md}"
+        let opts = html2markdown::Options::new().with_table_pipe_align(false);
+        assert_eq!(
+            result.content_markdown_with(&opts).trim(),
+            "| Name | Size |\n| - | - |\n| a much longer cell | 1 |"
         );
-        assert!(!md.contains("----"), "{md}");
     }
 }
