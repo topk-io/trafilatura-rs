@@ -6,8 +6,6 @@ pub(crate) mod regex_patterns;
 pub(crate) mod text;
 pub(crate) mod url;
 
-use std::path::Path;
-
 use unicode_normalization::UnicodeNormalization;
 
 use crate::dom::{Document, NodeId};
@@ -83,10 +81,13 @@ pub(crate) fn is_image_file(src: &str) -> bool {
     // Extract just the path portion before any query string.
     let path_part = src.split('?').next().unwrap_or(src);
 
-    let ext = Path::new(path_part)
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("");
+    let ext = path_part
+        .split('/')
+        .next_back()
+        .unwrap_or_default()
+        .split('.')
+        .next_back()
+        .unwrap_or_default();
 
     let ext_lower = ext.to_lowercase();
     matches!(
@@ -122,6 +123,19 @@ pub(crate) fn uniquify_lists(inputs: &[&str]) -> Vec<String> {
     }
 
     result
+}
+
+/// Removes characters that are neither printable nor whitespace.
+///
+/// Port of Go's `removeControlCharacters` (keeps `unicode.IsPrint || IsSpace`).
+/// Rust has no `is_printable`; this approximation keeps all whitespace
+/// (matching Go's `IsSpace`) and drops control characters (`Cc`). Format
+/// characters (`Cf`, e.g. zero-width space) are kept where Go removes them —
+/// a cosmetic divergence noted in DEVIATIONS.md.
+pub(crate) fn remove_control_characters(s: &str) -> String {
+    s.chars()
+        .filter(|c| c.is_whitespace() || !c.is_control())
+        .collect()
 }
 
 /// Decodes common HTML entities in a string.
@@ -272,10 +286,12 @@ mod tests {
     #[test]
     fn test_is_image_file() {
         assert!(is_image_file("photo.jpg"));
+        assert!(is_image_file("/photo.jpg"));
         assert!(is_image_file("image.PNG"));
         assert!(is_image_file(
             "https://cdn.example.com/img/photo.webp?size=large"
         ));
+        assert!(is_image_file("//cdn.example.com/img/photo.webp?size=large"));
         assert!(!is_image_file("document.pdf"));
         assert!(!is_image_file("script.js"));
         assert!(!is_image_file(""));

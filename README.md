@@ -2,7 +2,7 @@
 
 [![Crates.io](https://img.shields.io/crates/v/trafilatura.svg)](https://crates.io/crates/trafilatura)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Rust: 1.85+](https://img.shields.io/badge/rust-1.85%2B-orange.svg)](https://www.rust-lang.org)
+[![Rust: 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange.svg)](https://www.rust-lang.org)
 [![NuGet](https://img.shields.io/nuget/v/Trafilatura)](https://www.nuget.org/packages/Trafilatura)
 
 Extract readable content, comments, and metadata from web pages.
@@ -55,7 +55,7 @@ Enable the `markdown` feature to convert extracted content to Markdown:
 
 ```toml
 [dependencies]
-trafilatura = { version = "0.3", features = ["markdown"] }
+trafilatura = { version = "0.4", features = ["markdown"] }
 ```
 
 ```rust
@@ -197,10 +197,10 @@ Extraction time per document, Rust vs Go ([go-trafilatura](https://github.com/ma
 
 | Document | Rust | Go | Python |
 |----------|-----:|---:|-------:|
-| small (6 KB) | 793 µs | 1.19 ms | 1.1 ms |
-| medium (85 KB) | 5.7 ms | 5.6 ms | 6.2 ms |
-| large (382 KB) | 3.6 ms | 4.9 ms | 4.7 ms |
-| xlarge (906 KB) | 10.4 ms | 13.9 ms | 13.9 ms |
+| small (6 KB) | 606 µs | 885 µs | 1.12 ms |
+| medium (85 KB) | 3.84 ms | 4.43 ms | 4.54 ms |
+| large (382 KB) | 2.90 ms | 4.47 ms | 3.81 ms |
+| xlarge (906 KB) | 8.81 ms | 12.0 ms | 11.5 ms |
 
 ### Extraction quality
 
@@ -208,21 +208,36 @@ Evaluated on a 960-entry dataset (strings expected to be present/absent in extra
 
 | Implementation | Precision | Recall | Accuracy | F-score |
 |----------------|----------:|-------:|---------:|--------:|
-| **Rust** (balanced + fallback) | 0.908 | 0.919 | 0.913 | 0.913 |
-| Python trafilatura | 0.920 | 0.909 | 0.915 | 0.914 |
-| Go go-trafilatura | 0.909 | 0.921 | 0.914 | 0.915 |
+| **Rust** (balanced + fallback) | 0.907 | 0.919 | 0.912 | 0.913 |
+| Python trafilatura 2.3.1 | 0.920 | 0.920 | 0.920 | 0.920 |
+| Go go-trafilatura v2.2.6 | 0.916 | 0.917 | 0.916 | 0.916 |
 
 All three implementations produce near-identical quality scores. Minor differences stem from HTML parser handling and Unicode normalization.
 
-Measured on Apple M4 Max, Rust 1.93, macOS 15.7.
+Measured on Apple M4 Max, Rust 1.99, go-trafilatura v2.2.6, Python trafilatura 2.3.1, macOS 15.7.
 
 Reproduce:
 
 ```sh
-cargo bench                                            # speed benchmarks
-cargo test --test comparison_test -- --nocapture       # Rust quality scores
-python3 scripts/compare_python.py > /dev/null          # Python quality (stderr)
+cargo bench --bench extraction -- single_document    # Rust speed (criterion medians)
+cargo test --test comparison_test -- --nocapture     # Rust quality
+cd /path/to/go-trafilatura && \
+  go run /path/to/trafilatura-rs/scripts/bench_go.go \
+    -testfiles /path/to/trafilatura-rs/test-files     # Go speed (single-doc medians)
+cd /path/to/go-trafilatura && \
+  go run /path/to/trafilatura-rs/scripts/compare_go.go \
+    -corpus /path/to/trafilatura-rs/comparison-data/entries.json \
+    -testfiles /path/to/trafilatura-rs/test-files     # Go quality
+python3 scripts/bench_speed.py                        # Python speed (median)
+python3 scripts/compare_python.py > /dev/null         # Python quality (stderr)
 ```
+
+## Acknowledgements
+
+- **[Adrien Barbaresi](https://github.com/adbar)** for [trafilatura](https://github.com/adbar/trafilatura) and [htmldate](https://github.com/adbar/htmldate) — the original Python libraries this crate is ultimately ported from, and the source of the date-extraction algorithm ported into `src/metadata/dates.rs`.
+- **[Markus Mobius](https://github.com/markusmobius)** for [go-trafilatura](https://github.com/markusmobius/go-trafilatura) (the direct porting target), [go-htmldate](https://github.com/markusmobius/go-htmldate)/[rust-htmldate](https://github.com/markusmobius/rust-htmldate) (the Apache-2.0 Rust reference for the date cascade), and the test corpora: the 960-entry comparison dataset (serialized from go-trafilatura's `comparisonData`, itself derived from trafilatura's evaluation data) and the cached-page fixtures in `test-files/mock` used for metadata and date testing.
+
+The date-extraction port is released under Apache-2.0, matching rust-htmldate and htmldate.
 
 ## License
 
