@@ -114,4 +114,19 @@ mod markdown_tests {
         assert!(md.contains("- one"));
         assert!(md.contains("- two"));
     }
+
+    #[test]
+    fn test_content_markdown_without_table_pipe_align() {
+        let result = ExtractResult {
+            content_html: "<table><tr><th>Name</th><th>Size</th></tr>\
+                <tr><td>a much longer cell</td><td>1</td></tr></table>"
+                .into(),
+            ..Default::default()
+        };
+        let opts = html2markdown::Options::new().with_table_pipe_align(false);
+        assert_eq!(
+            result.content_markdown_with(&opts).trim(),
+            "| Name | Size |\n| - | - |\n| a much longer cell | 1 |"
+        );
+    }
 }
