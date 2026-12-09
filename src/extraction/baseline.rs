@@ -25,7 +25,8 @@ use crate::settings::{DEDUPE_SCAN_CAP, MIN_DUPLICATE_LENGTH};
 use crate::utils::{remove_control_characters, trim, unescape_html};
 
 /// CSS selector for basic pre-cleaning.
-const BASIC_CLEANING_SELECTOR: &str = "aside, footer, div[id*=\"footer\"], div[class*=\"footer\"], script, style, fencedframe, svg, template";
+const BASIC_CLEANING_SELECTOR: &str =
+    "aside, footer, div[id*=\"footer\"], div[class*=\"footer\"], script, style, fencedframe, svg, template, noscript";
 
 /// Block-level elements whose boundaries separate text runs in `html2txt`.
 const TEXT_BLOCK_TAGS: &[&str] = &[

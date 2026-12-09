@@ -77,3 +77,22 @@ fn empty_body_does_not_return_title() {
         "empty body must not return the <title> text"
     );
 }
+
+#[test]
+fn body_dump_drops_noscript() {
+    // With scripting on, html5ever parses <noscript> content as one text node of
+    // markup; the final fallback's body dump kept it as text (a tracking iframe).
+    let html = format!(
+        "<html><body><noscript><iframe src=\"https://www.googletagmanager.com/ns.html?id=GTM-X\" \
+         height=\"0\" width=\"0\"></iframe></noscript><div>{}</div></body></html>",
+        filler_words(60)
+    );
+    let result = extract(&html, &Options::default()).expect("body text extracts");
+
+    assert!(result.content_text.contains("word word"));
+    assert!(
+        !result.content_text.contains("googletagmanager"),
+        "noscript markup must not become text; got: {}",
+        &result.content_text[..120.min(result.content_text.len())]
+    );
+}

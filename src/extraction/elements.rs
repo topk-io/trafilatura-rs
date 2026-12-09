@@ -159,8 +159,12 @@ pub(crate) fn handle_formatting(
     };
 
     let tag = doc.tag_name(id).to_string();
-    let inner = doc.inner_html(id);
-    let elem_html = format!("<{tag}>{inner}</{tag}>");
+    // Links keep their attributes (href and target); other formatting tags lose theirs.
+    let elem_html = if XML_REF_TAGS.contains(tag.as_str()) {
+        doc.outer_html(id)
+    } else {
+        format!("<{tag}>{}</{tag}>", doc.inner_html(id))
+    };
 
     if should_wrap {
         Some(format!("<p>{elem_html}</p>"))
