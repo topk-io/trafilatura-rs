@@ -25,8 +25,6 @@ use crate::settings::{DEDUPE_SCAN_CAP, MIN_DUPLICATE_LENGTH};
 use crate::utils::{remove_control_characters, trim, unescape_html};
 
 /// CSS selector for basic pre-cleaning.
-// noscript too: the parser runs with scripting on, so its content is one text node of escaped markup
-// (tracking pixels and iframes) that the body dump would keep as text.
 const BASIC_CLEANING_SELECTOR: &str =
     "aside, footer, div[id*=\"footer\"], div[class*=\"footer\"], script, style, fencedframe, svg, template, noscript";
 
