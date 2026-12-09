@@ -784,3 +784,33 @@ fn test_nested_links_favor_precision_no_panic() {
     // The point is that this call used to panic; the result value is irrelevant.
     let _ = extract(html, &opts);
 }
+
+/// Links in table cells and titles keep their href, resolved against the page URL.
+#[test]
+fn test_links_in_table_cells_and_titles_keep_href() {
+    let html = format!(
+        "<html><body><article><h2>History <a href=\"/edit/history\">edit</a></h2>\
+         <table><tr><th>Owned by</th><td><a href=\"/wiki/Network_Rail\">Network Rail</a></td></tr></table>\
+         <p>{}</p></article></body></html>",
+        "The station opened in 1845 on the line north of London. ".repeat(10)
+    );
+    let mut opts = zero_opts();
+    opts.include_links = true;
+    opts.original_url = Some(url::Url::parse("https://en.wikipedia.org/wiki/Newport").unwrap());
+    let result = extract(&html, &opts).expect("extraction should succeed");
+    for href in [
+        "https://en.wikipedia.org/wiki/Network_Rail",
+        "https://en.wikipedia.org/edit/history",
+    ] {
+        assert!(
+            result.content_html.contains(&format!("href=\"{href}\"")),
+            "{href} should be kept; html was: {}",
+            result.content_html
+        );
+    }
+    assert!(
+        !result.content_html.contains("<a>"),
+        "no link without href: {}",
+        result.content_html
+    );
+}
